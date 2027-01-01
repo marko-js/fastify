@@ -1,28 +1,25 @@
 {
-  "include": ["src/**/*"],
+  "include": ["src"],
+  "contentMappers": [
+    {
+      "package": "@marko/language-tools",
+      "extensions": [".marko"]
+    }
+  ],
   "compilerOptions": {
-    "lib": ["ESNext"],
-    "strict": true,
-    "outDir": "dist",
-    "target": "ESNext",
-    "sourceMap": false,
+    "allowImportingTsExtensions": true,
     "declaration": true,
-    "incremental": true,
-    "module": "CommonJS",
-    "stripInternal": true,
+    "erasableSyntaxOnly": true,
+    "lib": ["es2024"],
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "noEmit": true,
     "noUnusedLocals": true,
-    "isolatedModules": true,
-    "esModuleInterop": true,
-    "resolveJsonModule": true,
     "noUnusedParameters": true,
-    "allowUnusedLabels": false,
-    "noImplicitReturns": false,
-    "noImplicitOverride": true,
-    "emitDeclarationOnly": true,
-    "allowUnreachableCode": false,
-    "importsNotUsedAsValues": "error",
-    "noFallthroughCasesInSwitch": true,
-    "allowSyntheticDefaultImports": true,
-    "forceConsistentCasingInFileNames": true
+    "skipLibCheck": true,
+    "strict": true,
+    "target": "es2024",
+    "types": ["mocha", "node"],
+    "verbatimModuleSyntax": true
   }
 }

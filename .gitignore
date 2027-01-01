@@ -11,9 +11,7 @@ npm-debug.log
 
 # Build
 dist
-*.actual.*
-*.tsbuildinfo
 
 # Coverage
-.nyc_output
 coverage
+coverage-v8

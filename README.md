@@ -8,17 +8,13 @@
   <a href="http://typescriptlang.org">
     <img src="https://img.shields.io/badge/%3C%2F%3E-typescript-blue.svg" alt="TypeScript"/>
   </a>
-  <!-- Format -->
-  <a href="https://github.com/prettier/prettier">
-    <img src="https://img.shields.io/badge/styled_with-prettier-ff69b4.svg" alt="Styled with prettier"/>
-  </a>
   <!-- CI -->
   <a href="https://github.com/marko-js/fastify/actions/workflows/ci.yml">
     <img src="https://github.com/marko-js/fastify/actions/workflows/ci.yml/badge.svg" alt="Build status"/>
   </a>
   <!-- Coverage -->
   <a href="https://codecov.io/gh/marko-js/fastify">
-    <img src="https://codecov.io/gh/marko-js/fastify/branch/main/graph/badge.svg?token=3VFGDEC7G7"/>
+    <img src="https://codecov.io/gh/marko-js/fastify/branch/main/graph/badge.svg" alt="Coverage"/>
   </a>
   <!-- NPM Version -->
   <a href="https://npmjs.org/package/@marko/fastify">
@@ -30,7 +26,7 @@
   </a>
 </h1>
 
-Render [Marko](https://markojs.com/) templates in a [`Fastify`](https://www.fastify.io/) application.
+Render [Marko](https://markojs.com/) templates in a [Fastify](https://fastify.dev/) application.
 
 # Installation
 
@@ -38,69 +34,76 @@ Render [Marko](https://markojs.com/) templates in a [`Fastify`](https://www.fast
 npm install @marko/fastify
 ```
 
-# Examples
+It works with Fastify 5 and 6, Marko 5.44.4 or 6.6 and later, and Node 22.12 and later.
 
-## Setup
+# Usage
 
-> Note: the example below assumes that you've configured the environment to handle `.marko` files.
-> This means using the require hook (`@marko/compiler/register`) or a bundler like `webpack`, `vite`, etc.
-> We recommend using `npm init marko -- --template vite-fastify` for a more complete example!
+> [!NOTE]
+> Node does not load `.marko` files itself, so your app needs a [bundler plugin](https://markojs.com/docs/introduction/integrations#bundlers) such as [`@marko/vite`](https://github.com/marko-js/vite) or [`@marko/webpack`](https://github.com/marko-js/webpack).
+> For a complete example, run `npm init marko -- --template vite-fastify-marko-5`.
 
-```javascript
-import fastify from "fastify";
+```js
 import markoPlugin from "@marko/fastify";
+import fastify from "fastify";
+
 import Template from "./template.marko";
 
 const app = fastify();
 
-app.register(markoPlugin);
+await app.register(markoPlugin);
 
-app.get("/", (request, reply) => {
-  // Streams Marko template into the response.
-  // Forwards errors into fa error handler.
-  reply.marko(Template, { hello: "world" });
-});
+app.get("/", (request, reply) => reply.marko(Template, { name: "Marko" }));
+
+await app.listen({ port: 3000 });
 ```
 
-## $global / out.global
+`reply.marko` takes a template and its [input](https://markojs.com/docs/reference/language#input), and responds with the HTML. A page that [waits for something](https://markojs.com/docs/explanation/streaming) is streamed as its parts are ready.
 
-When calling `reply.marko` the [`input.$global`](https://markojs.com/docs/rendering/#global-data) is automatically merged with `app.locals` and `reply.locals` (both added by this plugin). This makes it easy to set some global data via fastify hook or globally, eg:
+An error thrown before any HTML is sent goes to Fastify's [error handler](https://fastify.dev/docs/latest/Reference/Errors/), which can use `reply.marko` too. After that the status is already sent, so the error is logged and the connection is closed, which tells the browser that the page is incomplete.
+
+The package is published as ES modules. In a CommonJS app, `app.register(require("@marko/fastify"))` works as well.
+
+## Global data
+
+The plugin adds a `locals` object to the app and to each reply. Templates get both as [`$global`](https://markojs.com/docs/reference/template#inputglobal), along with any `$global` in the input. Where they have the same property, the reply's is used over the app's, and the input's over both.
 
 ```js
 app.locals.appName = "My App";
 
-app.addHook("onRequest", (request, reply, done) => {
+app.addHook("onRequest", async (request, reply) => {
   reply.locals.locale = "en-US";
-  reply.locals.serializedGlobals.locale = true;
-  done();
 });
 ```
 
-Then later in a template access via:
+```marko
+<div>${$global.appName}: ${$global.locale}</div>
+```
+
+In Marko 5 templates using the class API, [`$global` is `out.global`](https://v5.markojs.com/docs/rendering/#global-data):
 
 ```marko
 <div>${out.global.appName}: ${out.global.locale}</div>
 ```
 
-## Using with `fastify-compress`
+With TypeScript, both are checked as `Marko.Global`, where you can [declare your own globals](https://markojs.com/docs/reference/typescript#typing-global).
 
-[`fastify-compress`](https://github.com/fastify/fastify-compress) does not currently expose a way for Marko to indicate when it is appropriate to flush out content while streaming. The default behavior for [`zlib`](https://nodejs.org/api/zlib.html#flushing) is to buffer all content, which we don't wan't if we're trying to send out responses as fast as possible.
-
-To properly use Marko with [`fastify-compress`](https://github.com/fastify/fastify-compress) you should configure it to allow flushing out content as it is written. Marko internally will be sure to only write to the response stream when we've reached a point where we're waiting for async content.
+These values stay on the server. To also send one to the browser, name it in [`serializedGlobals`](https://markojs.com/docs/reference/template#globalserializedglobals) on the app or the reply:
 
 ```js
-import zlib from "zlib";
-import fastifyCompress from "fastify-compress";
-
-fastify.register(fastifyCompress, {
-  zlibOptions: {
-    flush: zlib.constants.Z_SYNC_FLUSH,
-  },
-  brotliOptions: {
-    flush: zlib.constants.BROTLI_OPERATION_FLUSH,
-  },
-});
+app.locals.serializedGlobals.appName = true;
 ```
+
+## Compression
+
+By default [`@fastify/compress`](https://github.com/fastify/fastify-compress) holds on to a streamed page until it has enough to compress well, so the browser may get nothing until the whole page is done. Turn on its `flushOnIdle` option, added in version 9.3, to send each part of the page as Marko writes it:
+
+```js
+import compress from "@fastify/compress";
+
+await app.register(compress, { flushOnIdle: true });
+```
+
+Like any Fastify plugin that changes routes, register it before them.
 
 # Code of Conduct
 
