@@ -1,0 +1,12 @@
+export interface Input {
+  first: Promise<string>;
+  second: Promise<string>;
+}
+
+<div>start</div>
+<await(input.first)>
+  <@then|value|>${value}</@then>
+</await>
+<await(input.second)>
+  <@then|value|>${value}</@then>
+</await>

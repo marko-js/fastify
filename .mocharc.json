@@ -1,6 +1,5 @@
 {
-  "extension": ["js", "ts"],
-  "enable-source-maps": true,
-  "watchFiles": ["src/**/*.ts"],
-  "require": ["esbuild-register", "@marko/compiler/register", "mocha-snap"]
+  "$schema": "https://json.schemastore.org/mocharc",
+  "require": ["./src/__tests__/util/marko.ts"],
+  "spec": "src/__tests__/*.test.ts"
 }
