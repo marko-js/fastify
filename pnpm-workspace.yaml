@@ -1,3 +1,4 @@
 minimumReleaseAgeExclude:
   - marko
   - "@marko/*"
+  - resolve-sync
